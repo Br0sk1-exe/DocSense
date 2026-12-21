@@ -1,0 +1,24 @@
+
+# Virtual environments
+venv/
+.venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Testing
+.pytest_cache/
+
+# Environment variables
+.env
+.env.*
+
+# IDE
+.vscode/
+
+# Generated output
+Output/*
+!Output/.gitkeep
+# Sample PDFs
+Data/*.pdf
