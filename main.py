@@ -1,6 +1,4 @@
 
-import numpy as np
-
 from App.document_loader import extract_text_by_page
 from App.Chunker import chunk_pages
 from App.embedder import (
@@ -8,18 +6,19 @@ from App.embedder import (
     embed_chunks,
     generate_embeddings
 )
+from App.retriever import exact_search
 
 
 def main():
 
     pdf_path = "Data/sample.pdf"
 
-    # Step 1: Extract PDF content
+    # 1. Extract PDF content
     pages = extract_text_by_page(pdf_path)
 
     print(f"Extracted {len(pages)} pages.")
 
-    # Step 2: Generate chunks
+    # 2. Generate document chunks
     chunks = chunk_pages(
         pages,
         max_words=200,
@@ -28,60 +27,58 @@ def main():
 
     print(f"Generated {len(chunks)} chunks.")
 
-    # Step 3: Load embedding model
+    # 3. Load embedding model
     model = load_embedding_model()
 
-    # Step 4: Generate chunk embeddings
+    # 4. Generate document embeddings
     valid_chunks, embeddings = embed_chunks(chunks, model)
 
-    print("\nAvailable chunks:")
+    print(f"Generated embeddings: {embeddings.shape}")
 
-    for chunk in valid_chunks:
-        print(
-            f"Chunk {chunk['chunk_id']}: "
-            f"{chunk['section']} | "
-            f"{chunk['word_count']} words"
+    # 5. Define test queries
+    queries = [
+        "How does supervised learning work?",
+        "What is reinforcement learning?",
+        "Explain linear regression."
+    ]
+
+    # 6. Perform exact retrieval for each query
+    for query in queries:
+
+        print("\n" + "=" * 65)
+        print(f"QUERY: {query}")
+        print("=" * 65)
+
+        # Generate query embedding
+        query_embedding = generate_embeddings(query, model)
+
+        # Retrieve Top-3 chunks
+        results = exact_search(
+            query_embedding,
+            embeddings,
+            valid_chunks,
+            top_k=3
         )
 
-    # Step 5: Generate query embedding
-    query = "How does supervised learning work?"
+        # Display retrieved results
+        for rank, result in enumerate(results, start=1):
 
-    query_embedding = generate_embeddings(query, model)
+            chunk = result["chunk"]
+            score = result["score"]
 
-    print("\nQuery embedding shape:", query_embedding.shape)
-
-    # Step 6: Calculate cosine similarity
-    similarity_scores = np.dot(
-        embeddings,
-        query_embedding.T
-    )
-
-    print("\nSimilarity scores:")
-
-    for chunk, score in zip(valid_chunks, similarity_scores):
-        print(
-            f"Chunk {chunk['chunk_id']}: "
-            f"{score[0]:.4f} | "
-            f"{chunk['section']}"
-        )
-
-    # Step 7: Verify embedding pipeline
-    print("\nEmbedding Pipeline Results")
-    print("--------------------------")
-
-    print("Valid chunks:", len(valid_chunks))
-    print("Embedding matrix shape:", embeddings.shape)
-    print("Embedding dimension:", embeddings.shape[1])
-
-    print(
-        "First embedding norm:",
-        np.linalg.norm(embeddings[0])
-    )
+            print(f"\nRank: {rank}")
+            print(f"Chunk ID: {chunk['chunk_id']}")
+            print(f"Section: {chunk['section']}")
+            print(f"Pages: {chunk['source_pages']}")
+            print(f"Similarity: {score:.4f}")
+            print("-" * 50)
+            print(chunk["text"])
 
 
 if __name__ == "__main__":
+
     try:
         main()
 
-    except (FileNotFoundError, ValueError) as error:
+    except (FileNotFoundError, ValueError, TypeError) as error:
         print(f"Processing failed: {error}")
